@@ -3,6 +3,13 @@
 
 @push('styles')
 <style>
+@keyframes drive {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    25%       { transform: translateX(-50%) translateY(-2px); }
+    75%       { transform: translateX(-50%) translateY(1px); }
+}
+.truck-driving { animation: drive 0.6s ease-in-out infinite; }
+
 @media print {
     header, footer, .no-print { display: none !important; }
     body { background: #fff !important; color: #000 !important; }
@@ -84,6 +91,19 @@ $sc = $statusConfig[$shipment->status] ?? $statusConfig['pending'];
     $currentIdx = $order[$shipment->status] ?? 0;
     @endphp
 
+    @php
+    $truckTarget = match($shipment->status) {
+        'in_transit' => '50%',
+        'delivered'  => '83.3%',
+        default      => '16.7%',
+    };
+    $truckColor = match($shipment->status) {
+        'in_transit' => '#a78bfa',
+        'delivered'  => '#34d399',
+        default      => '#94a3b8',
+    };
+    @endphp
+
     @if($shipment->status === 'cancelled')
         <div class="flex items-center gap-3 p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl">
             <svg class="w-5 h-5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,36 +115,53 @@ $sc = $statusConfig[$shipment->status] ?? $statusConfig['pending'];
             </div>
         </div>
     @else
-    <div class="flex items-center">
-        @foreach($steps as $i => $step)
-        @php $done = $i <= $currentIdx; $active = $i === $currentIdx; @endphp
-        <div class="flex-1 flex flex-col items-center">
-            <div class="flex items-center w-full">
-                @if($i > 0)
-                <div class="flex-1 h-0.5 {{ $i <= $currentIdx ? 'bg-violet-600' : 'bg-slate-800' }} transition-all"></div>
-                @endif
-                <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ring-4
-                    {{ $done ? ($active ? 'bg-violet-600 ring-violet-600/20' : 'bg-emerald-500 ring-emerald-500/20') : 'bg-slate-800 ring-slate-800' }}">
-                    @if($done && !$active)
-                        <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                        </svg>
-                    @elseif($active)
-                        <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
-                    @else
-                        <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+    {{-- Stepper with truck --}}
+    <div class="relative pt-10">
+        {{-- Truck marker --}}
+        <div id="truck-marker"
+             class="absolute top-0 -translate-x-1/2 flex flex-col items-center"
+             style="left: 16.7%; transition: left 1.3s cubic-bezier(0.4,0,0.2,1);">
+            <svg id="truck-icon" width="28" height="28" viewBox="0 0 24 24" fill="none"
+                 stroke="{{ $truckColor }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 3h13v13H1z"/>
+                <path d="M14 8h4l3 3v5h-7V8z"/>
+                <circle cx="5.5" cy="18.5" r="2.5"/>
+                <circle cx="18.5" cy="18.5" r="2.5"/>
+            </svg>
+            <div class="w-px h-2 mt-0.5" style="background:{{ $truckColor }};opacity:0.4"></div>
+        </div>
+
+        <div class="flex items-center">
+            @foreach($steps as $i => $step)
+            @php $done = $i <= $currentIdx; $active = $i === $currentIdx; @endphp
+            <div class="flex-1 flex flex-col items-center">
+                <div class="flex items-center w-full">
+                    @if($i > 0)
+                    <div class="flex-1 h-0.5 {{ $i <= $currentIdx ? 'bg-violet-600' : 'bg-slate-800' }} transition-all"></div>
+                    @endif
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ring-4
+                        {{ $done ? ($active ? 'bg-violet-600 ring-violet-600/20' : 'bg-emerald-500 ring-emerald-500/20') : 'bg-slate-800 ring-slate-800' }}">
+                        @if($done && !$active)
+                            <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                            </svg>
+                        @elseif($active)
+                            <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+                        @else
+                            <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                        @endif
+                    </div>
+                    @if($i < count($steps) - 1)
+                    <div class="flex-1 h-0.5 {{ $i < $currentIdx ? 'bg-violet-600' : 'bg-slate-800' }} transition-all"></div>
                     @endif
                 </div>
-                @if($i < count($steps) - 1)
-                <div class="flex-1 h-0.5 {{ $i < $currentIdx ? 'bg-violet-600' : 'bg-slate-800' }} transition-all"></div>
-                @endif
+                <div class="mt-3 text-center px-1">
+                    <p class="text-[10px] sm:text-xs font-semibold {{ $done ? 'text-white' : 'text-slate-500' }} leading-tight">{{ $step['label'] }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5 hidden sm:block">{{ $step['sub'] }}</p>
+                </div>
             </div>
-            <div class="mt-3 text-center px-1">
-                <p class="text-[10px] sm:text-xs font-semibold {{ $done ? 'text-white' : 'text-slate-500' }} leading-tight">{{ $step['label'] }}</p>
-                <p class="text-xs text-slate-400 mt-0.5 hidden sm:block">{{ $step['sub'] }}</p>
-            </div>
+            @endforeach
         </div>
-        @endforeach
     </div>
     @endif
 </div>
@@ -157,6 +194,18 @@ $sc = $statusConfig[$shipment->status] ?? $statusConfig['pending'];
 
 @push('scripts')
 <script>
+// Animate truck to its position after a short delay so the transition is visible
+(function () {
+    const marker = document.getElementById('truck-marker');
+    if (!marker) return;
+    setTimeout(function () {
+        marker.style.left = '{{ $truckTarget }}';
+        @if($shipment->status === 'in_transit')
+        marker.classList.add('truck-driving');
+        @endif
+    }, 200);
+})();
+
 (async function () {
     const status$ = document.getElementById('map-status');
     const setStatus = t => { if (status$) status$.textContent = t; };
